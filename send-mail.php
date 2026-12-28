@@ -36,7 +36,7 @@ if ($fp) {
         flock($fp, LOCK_UN);
         fclose($fp);
         http_response_code(429);
-        echo json_encode(['status' => 'error', 'message' => 'Too many inquiries sent recently. Please wait a few minutes or call 076 842 8631.']);
+        echo json_encode(['status' => 'error', 'message' => 'Too many inquiries sent recently. Please wait a few minutes or call 077 506 0097.']);
         exit;
     }
 

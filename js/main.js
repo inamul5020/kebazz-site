@@ -187,7 +187,7 @@ function initContactForm() {
             const msg = err && err.message && err.message !== 'Failed to fetch'
                 ? err.message
                 : 'Unable to reach the mail server right now.';
-            statusEl.textContent = `${msg} Please call or WhatsApp 076 842 8631 or email info@kebazz.com.`;
+            statusEl.textContent = `${msg} Please call or WhatsApp 077 506 0097 or email info@kebazz.com.`;
             statusEl.classList.add('is-error');
         } finally {
             submitBtn.disabled = false;
