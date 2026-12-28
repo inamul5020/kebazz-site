@@ -96,6 +96,79 @@ if (
 $safe_name = str_replace(["\r", "\n"], '', $name);
 $safe_email = str_replace(["\r", "\n"], '', $email);
 
+function http_post_json($url, $headers, $payload) {
+    $json = json_encode($payload);
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json'], $headers),
+            CURLOPT_POSTFIELDS => $json,
+        ]);
+        $body = curl_exec($ch);
+        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+
+        if ($body === false) {
+            throw new Exception("HTTPS request failed: $err");
+        }
+        if ($status < 200 || $status >= 300) {
+            throw new Exception("Mail API HTTP $status: $body");
+        }
+        return true;
+    }
+
+    $ctx = stream_context_create([
+        'http' => [
+            'method' => 'POST',
+            'header' => implode("\r\n", array_merge(['Content-Type: application/json'], $headers)),
+            'content' => $json,
+            'timeout' => 10,
+            'ignore_errors' => true,
+        ],
+    ]);
+    $body = @file_get_contents($url, false, $ctx);
+    $status_line = $http_response_header[0] ?? '';
+    if ($body === false || !preg_match('/\s2\d\d\s/', $status_line)) {
+        throw new Exception("Mail API error ($status_line): $body");
+    }
+    return true;
+}
+
+function send_via_resend($to, $subject, $body, $reply_to_email, $reply_to_name) {
+    $from = defined('MAIL_FROM') ? MAIL_FROM : 'Kebazz Technologies <info@kebazz.com>';
+    return http_post_json(
+        'https://api.resend.com/emails',
+        ['Authorization: Bearer ' . RESEND_API_KEY],
+        [
+            'from' => $from,
+            'to' => [$to],
+            'reply_to' => "$reply_to_name <$reply_to_email>",
+            'subject' => $subject,
+            'text' => $body,
+        ]
+    );
+}
+
+function send_via_brevo($to, $subject, $body, $reply_to_email, $reply_to_name) {
+    $from_email = defined('SMTP_USER') ? SMTP_USER : 'info@kebazz.com';
+    return http_post_json(
+        'https://api.brevo.com/v3/smtp/email',
+        ['api-key: ' . BREVO_API_KEY, 'Accept: application/json'],
+        [
+            'sender' => ['name' => 'Kebazz Technologies', 'email' => $from_email],
+            'to' => [['email' => $to]],
+            'replyTo' => ['name' => $reply_to_name, 'email' => $reply_to_email],
+            'subject' => $subject,
+            'textContent' => $body,
+        ]
+    );
+}
+
 function smtp_read_response($socket, $expected_code) {
     $response = '';
     while ($line = fgets($socket, 512)) {
@@ -211,10 +284,16 @@ $to = 'info@kebazz.com';
 $subject = "New Kebazz Inquiry: $safe_name ($service)";
 
 try {
-    send_smtp_email($to, $subject, $email_content, $safe_email, $safe_name);
+    if (defined('RESEND_API_KEY') && RESEND_API_KEY !== '') {
+        send_via_resend($to, $subject, $email_content, $safe_email, $safe_name);
+    } elseif (defined('BREVO_API_KEY') && BREVO_API_KEY !== '') {
+        send_via_brevo($to, $subject, $email_content, $safe_email, $safe_name);
+    } else {
+        send_smtp_email($to, $subject, $email_content, $safe_email, $safe_name);
+    }
     echo json_encode(['status' => 'success', 'message' => 'Inquiry sent successfully.']);
 } catch (Exception $e) {
-    error_log('Kebazz SMTP failed: ' . $e->getMessage());
+    error_log('Kebazz Mail failed: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => 'Unable to deliver your inquiry via mail server.']);
 }
