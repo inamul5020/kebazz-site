@@ -75,6 +75,9 @@ $allowed_services = [
     'POS System — Retail Operations',
     'POS System — Restaurant Operations',
     'HRM & Fingerprint Solutions',
+    'E-Commerce & Technical SEO',
+    'Social Media Marketing',
+    'Hospitality & Property Systems (PMS)',
     'GemERP.lk Demo',
     'Hisab.lk Demo',
 ];
