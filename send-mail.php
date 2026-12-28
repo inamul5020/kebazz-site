@@ -116,7 +116,7 @@ function send_smtp_email($to, $subject, $body, $reply_to_email, $reply_to_name) 
     $port = (int)SMTP_PORT;
     $username = SMTP_USER;
     $password = SMTP_PASS;
-    $timeout = 15;
+    $timeout = 8;
 
     $context = stream_context_create([
         'ssl' => [
@@ -131,6 +131,7 @@ function send_smtp_email($to, $subject, $body, $reply_to_email, $reply_to_name) 
     if (!$socket) {
         throw new Exception("Connection failed: $errstr ($errno)");
     }
+    stream_set_timeout($socket, $timeout);
 
     try {
         smtp_read_response($socket, 220);
@@ -214,19 +215,6 @@ try {
     echo json_encode(['status' => 'success', 'message' => 'Inquiry sent successfully.']);
 } catch (Exception $e) {
     error_log('Kebazz SMTP failed: ' . $e->getMessage());
-
-    // Fallback to cPanel local mail() / Exim if SMTP socket is blocked or cert mismatches
-    $from_addr = defined('SMTP_USER') ? SMTP_USER : 'info@kebazz.com';
-    $fallback_headers = "From: Kebazz Technologies <$from_addr>\r\n"
-        . "Reply-To: $safe_name <$safe_email>\r\n"
-        . "MIME-Version: 1.0\r\n"
-        . "Content-Type: text/plain; charset=UTF-8\r\n";
-
-    if (@mail($to, $subject, $email_content, $fallback_headers)) {
-        echo json_encode(['status' => 'success', 'message' => 'Inquiry sent successfully.']);
-        exit;
-    }
-
     http_response_code(500);
     echo json_encode(['status' => 'error', 'message' => 'Unable to deliver your inquiry via mail server.']);
 }
